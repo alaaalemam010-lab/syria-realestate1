@@ -1,0 +1,8 @@
+uploads = []
+outputs = []
+
+[[generated]]
+id = "xj6u-vUtZSH0TA3QTtQw9"
+uri = "file://artifacts/syria-realestate/assets/images/icon.png"
+type = "image"
+title = "realestate app icon"

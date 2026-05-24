@@ -1,0 +1,27 @@
+kind = "mobile"
+previewPath = "/"
+title = "عقاري - إدارة الصفقات العقارية في سوريا"
+version = "1.0.0"
+id = "artifacts/syria-realestate"
+router = "expo-domain"
+
+[[integratedSkills]]
+name = "expo"
+version = "1.0.0"
+
+[[services]]
+ensurePreviewReachable = "/status"
+name = "expo"
+paths = [ "/" ]
+localPort = 23329
+
+[services.development]
+run = "pnpm --filter @workspace/syria-realestate run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/syria-realestate", "run", "build" ]
+run = [ "pnpm", "--filter", "@workspace/syria-realestate", "run", "serve" ]
+
+[services.env]
+PORT = "23329"
+BASE_PATH = "/"

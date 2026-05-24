@@ -5,9 +5,16 @@ const router = Router();
 
 function getOpenAIClient(): OpenAI | null {
   const baseURL = process.env["AI_INTEGRATIONS_OPENAI_BASE_URL"];
-  const apiKey = process.env["AI_INTEGRATIONS_OPENAI_API_KEY"];
-  if (!baseURL || !apiKey) return null;
-  return new OpenAI({ baseURL, apiKey });
+  const integrationKey = process.env["AI_INTEGRATIONS_OPENAI_API_KEY"];
+  const directKey = process.env["OPENAI_API_KEY"];
+
+  if (baseURL && integrationKey) {
+    return new OpenAI({ baseURL, apiKey: integrationKey });
+  }
+  if (directKey) {
+    return new OpenAI({ apiKey: directKey });
+  }
+  return null;
 }
 
 const AI_UNAVAILABLE_MSG =
@@ -76,8 +83,7 @@ router.post("/chat", async (req, res) => {
     }
 
     const stream = await openai.chat.completions.create({
-      model: "gpt-5.4",
-      max_completion_tokens: 8192,
+      model: "gpt-4o",
       messages,
       stream: true,
     });
@@ -164,8 +170,7 @@ ${featuresList ? `المميزات: ${featuresList}` : ""}
 ملاحظات: أسعار السوق السوري 2024-2025. سعر الصرف: ~13500 ل.س/دولار.`;
 
     const response = await openai.chat.completions.create({
-      model: "gpt-5.4",
-      max_completion_tokens: 8192,
+      model: "gpt-4o",
       messages: [
         { role: "system", content: "أنت خبير تقييم عقاري في السوق السوري. أجب بـ JSON صالح فقط." },
         { role: "user", content: prompt },
@@ -178,9 +183,9 @@ ${featuresList ? `المميزات: ${featuresList}` : ""}
 
     const estimate = JSON.parse(jsonMatch[0]);
     res.json({ success: true, estimate });
-  } catch (error) {
-    req.log.error({ error }, "AI estimate error");
-    res.status(500).json({ error: "حدث خطأ في عملية التخمين. يرجى المحاولة مرة أخرى." });
+  } catch (error: any) {
+    req.log.error({ error, message: error?.message, status: error?.status, code: error?.code }, "AI estimate error");
+    res.status(500).json({ error: "حدث خطأ في عملية التخمين.", detail: error?.message });
   }
 });
 
@@ -222,8 +227,7 @@ ${additionalClauses ? `شروط إضافية: ${additionalClauses}` : ""}
 يجب أن يتضمن: بسملة وديباجة، تعريف الأطراف، موضوع العقد، الثمن وشروطه، إقرارات وضمانات، التزامات الطرفين، بنود الإنهاء والنزاعات، الاختصاص القضائي السوري، خانة التوقيع.`;
 
     const response = await openai.chat.completions.create({
-      model: "gpt-5.4",
-      max_completion_tokens: 8192,
+      model: "gpt-4o",
       messages: [
         { role: "system", content: "أنت محامٍ سوري متخصص في القانون العقاري. تصيغ عقوداً قانونية رسمية وكاملة." },
         { role: "user", content: prompt },

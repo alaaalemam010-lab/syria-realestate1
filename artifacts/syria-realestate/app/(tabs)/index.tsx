@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useCallback } from "react";
+import React, { useState, useRef, useCallback, useEffect } from "react";
 import {
   View,
   Text,
@@ -11,6 +11,7 @@ import {
   Platform,
   KeyboardAvoidingView,
   Keyboard,
+  Dimensions,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
@@ -19,6 +20,8 @@ import * as Haptics from "expo-haptics";
 import { fetch } from "expo/fetch";
 import { LinearGradient } from "expo-linear-gradient";
 import { useColors } from "@/hooks/useColors";
+
+const { width: SW } = Dimensions.get("window");
 
 interface Message {
   id: string;
@@ -37,14 +40,14 @@ const INITIAL_MESSAGE: Message = {
   timestamp: new Date(),
 };
 
-function TypingDots({ color }: { color: string }) {
+function TypingDots() {
   const [frame, setFrame] = useState(0);
   useEffect(() => {
-    const t = setInterval(() => setFrame((f) => (f + 1) % 4), 350);
+    const t = setInterval(() => setFrame((f) => (f + 1) % 4), 380);
     return () => clearInterval(t);
   }, []);
   return (
-    <View style={{ flexDirection: "row", gap: 4, paddingVertical: 2 }}>
+    <View style={{ flexDirection: "row", gap: 5, paddingVertical: 4 }}>
       {[0, 1, 2].map((i) => (
         <View
           key={i}
@@ -52,8 +55,8 @@ function TypingDots({ color }: { color: string }) {
             width: 7,
             height: 7,
             borderRadius: 4,
-            backgroundColor: color,
-            opacity: frame === i + 1 ? 1 : 0.3,
+            backgroundColor: "#C4D0DC",
+            opacity: frame === i + 1 ? 1 : 0.25,
           }}
         />
       ))}
@@ -61,60 +64,51 @@ function TypingDots({ color }: { color: string }) {
   );
 }
 
-function MessageBubble({ message, colors }: { message: Message; colors: any }) {
+function MessageBubble({ message }: { message: Message }) {
   const isUser = message.role === "user";
-
   return (
-    <View style={[styles.bubbleWrapper, isUser ? styles.userWrapper : styles.assistantWrapper]}>
+    <View style={[styles.bubbleRow, isUser ? styles.userRow : styles.assistantRow]}>
       {!isUser && (
-        <View style={styles.avatarWrapper}>
-          <LinearGradient
-            colors={["#C9A84C", "#E8D080"]}
-            style={styles.avatarGradient}
-          >
-            <Feather name="cpu" size={13} color="#060E1E" />
+        <View style={styles.aiAvatarWrap}>
+          <LinearGradient colors={["#2A3D52", "#1A2D40"]} style={styles.aiAvatar}>
+            <View style={styles.aiAvatarRing} />
+            <Feather name="cpu" size={13} color="#C4D0DC" />
           </LinearGradient>
         </View>
       )}
-
       <View style={{ maxWidth: "78%" }}>
         {message.imageUri && (
-          <View style={[styles.imageWrapper, isUser ? { alignSelf: "flex-end" } : { alignSelf: "flex-start" }]}>
-            <Image source={{ uri: message.imageUri }} style={styles.messageImage} resizeMode="cover" />
-          </View>
+          <Image
+            source={{ uri: message.imageUri }}
+            style={[styles.msgImage, isUser ? { alignSelf: "flex-end" } : { alignSelf: "flex-start" }]}
+            resizeMode="cover"
+          />
         )}
-        <View
-          style={[
-            styles.bubble,
-            isUser ? styles.userBubble : [styles.assistantBubble, { borderColor: "rgba(201,168,76,0.2)" }],
-          ]}
-        >
+        <View style={[styles.bubble, isUser ? styles.userBubble : styles.aiBubble]}>
           {isUser ? (
-            <LinearGradient colors={["#1B3A6B", "#142845"]} style={StyleSheet.absoluteFill} borderRadius={18} />
+            <LinearGradient
+              colors={["rgba(36,62,90,0.9)", "rgba(20,42,64,0.95)"]}
+              style={StyleSheet.absoluteFill}
+              borderRadius={20}
+            />
           ) : null}
           {message.isStreaming && message.content === "" ? (
-            <TypingDots color={colors.gold} />
+            <TypingDots />
           ) : (
-            <Text
-              style={[
-                styles.messageText,
-                { color: colors.foreground, textAlign: "right", writingDirection: "rtl" },
-              ]}
-            >
+            <Text style={styles.bubbleText}>
               {message.content}
               {message.isStreaming && message.content !== "" && (
-                <Text style={{ color: colors.gold, fontWeight: "bold" }}>|</Text>
+                <Text style={{ color: "#C4D0DC", fontWeight: "bold" }}>▋</Text>
               )}
             </Text>
           )}
         </View>
       </View>
-
       {isUser && (
-        <View style={[styles.avatarWrapper, { alignSelf: "flex-end" }]}>
-          <View style={[styles.userAvatar, { backgroundColor: "#142845" }]}>
-            <Feather name="user" size={13} color={colors.mutedForeground} />
-          </View>
+        <View style={styles.userAvatarWrap}>
+          <LinearGradient colors={["#152640", "#0F1E35"]} style={styles.userAvatar}>
+            <Feather name="user" size={13} color="#6B84A0" />
+          </LinearGradient>
         </View>
       )}
     </View>
@@ -122,7 +116,6 @@ function MessageBubble({ message, colors }: { message: Message; colors: any }) {
 }
 
 export default function AIAssistantScreen() {
-  const colors = useColors();
   const insets = useSafeAreaInsets();
   const [messages, setMessages] = useState<Message[]>([INITIAL_MESSAGE]);
   const [input, setInput] = useState("");
@@ -151,7 +144,6 @@ export default function AIAssistantScreen() {
     if (!input.trim() && !selectedImageBase64) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     Keyboard.dismiss();
-
     const userMsg: Message = {
       id: Date.now().toString(),
       role: "user",
@@ -159,23 +151,19 @@ export default function AIAssistantScreen() {
       imageUri: selectedImageUri || undefined,
       timestamp: new Date(),
     };
-
     const history = messages.filter((m) => !m.isStreaming).slice(-12).map((m) => ({ role: m.role, content: m.content }));
     const capturedInput = input.trim();
     const capturedImageBase64 = selectedImageBase64;
-
     setMessages((prev) => [...prev, userMsg]);
     setInput("");
     setSelectedImageBase64(null);
     setSelectedImageUri(null);
     setIsLoading(true);
-
     const assistantId = (Date.now() + 1).toString();
     setMessages((prev) => [
       ...prev,
       { id: assistantId, role: "assistant", content: "", isStreaming: true, timestamp: new Date() },
     ]);
-
     try {
       const response = await fetch(
         `https://${process.env.EXPO_PUBLIC_DOMAIN}/api/ai/chat`,
@@ -185,14 +173,11 @@ export default function AIAssistantScreen() {
           body: JSON.stringify({ message: capturedInput, imageBase64: capturedImageBase64, history }),
         }
       );
-
       const reader = response.body?.getReader();
-      if (!reader) throw new Error("No reader");
-
+      if (!reader) throw new Error();
       const decoder = new TextDecoder();
       let buffer = "";
       let fullContent = "";
-
       while (true) {
         const { done, value } = await reader.read();
         if (done) break;
@@ -203,7 +188,6 @@ export default function AIAssistantScreen() {
           if (line.startsWith("data: ")) {
             try {
               const data = JSON.parse(line.slice(6));
-              if (data.done) break;
               if (data.content) {
                 fullContent += data.content;
                 setMessages((prev) =>
@@ -220,7 +204,6 @@ export default function AIAssistantScreen() {
           }
         }
       }
-
       setMessages((prev) => prev.map((m) => (m.id === assistantId ? { ...m, isStreaming: false } : m)));
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     } catch {
@@ -237,74 +220,85 @@ export default function AIAssistantScreen() {
   }, [input, selectedImageBase64, selectedImageUri, messages]);
 
   const topPad = insets.top + (Platform.OS === "web" ? 67 : 0);
-  const bottomPad = 75 + insets.bottom + (Platform.OS === "web" ? 34 : 0);
+  const bottomPad = 72 + insets.bottom + (Platform.OS === "web" ? 34 : 0);
 
   return (
     <View style={styles.container}>
-      {/* Background */}
-      <LinearGradient colors={["#04090F", "#060E1E", "#0A1628"]} style={StyleSheet.absoluteFill} />
-      {/* Decorative orb */}
-      <View style={[styles.orb, { top: topPad + 60, right: -60 }]} />
-      <View style={[styles.orbSmall, { top: topPad + 200, left: -30 }]} />
+      {/* Deep layered background */}
+      <LinearGradient colors={["#02050A", "#040A15", "#060E1A", "#08121F"]} style={StyleSheet.absoluteFill} />
 
-      {/* Header */}
-      <View style={[styles.header, { paddingTop: topPad + 16 }]}>
-        <LinearGradient
-          colors={["rgba(4,9,15,0.98)", "rgba(6,14,30,0.0)"]}
-          style={StyleSheet.absoluteFill}
-        />
-        <View style={styles.headerInner}>
-          <View>
-            <Text style={styles.headerTitle}>المساعد الذكي</Text>
-            <View style={{ flexDirection: "row-reverse", alignItems: "center", gap: 5, marginTop: 2 }}>
-              <View style={styles.onlineDot} />
-              <Text style={styles.headerSubtitle}>خبير عقاري بالذكاء الاصطناعي</Text>
+      {/* Atmospheric orbs */}
+      <View style={[styles.orb1, { top: topPad - 30 }]} />
+      <View style={[styles.orb2, { top: topPad + 100 }]} />
+      <View style={[styles.orb3, { top: topPad + 300 }]} />
+
+      {/* Hero header */}
+      <View style={[styles.heroSection, { paddingTop: topPad + 12 }]}>
+        {/* Decorative mesh lines */}
+        <View style={styles.meshLine1} />
+        <View style={styles.meshLine2} />
+
+        {/* Central orb decoration */}
+        <View style={styles.heroOrbOuter}>
+          <View style={styles.heroOrbMid}>
+            <View style={styles.heroOrbInner}>
+              <LinearGradient
+                colors={["rgba(196,208,220,0.3)", "rgba(196,208,220,0.08)"]}
+                style={styles.heroOrbCore}
+              >
+                <Feather name="cpu" size={26} color="#E8EEF5" />
+              </LinearGradient>
             </View>
           </View>
-          <LinearGradient colors={["#C9A84C", "#E8D080"]} style={styles.headerIconWrapper}>
-            <Feather name="cpu" size={20} color="#060E1E" />
-          </LinearGradient>
         </View>
-        <View style={styles.headerLine} />
+
+        <Text style={styles.heroTitle}>المساعد الذكي</Text>
+        <View style={styles.heroBadge}>
+          <View style={styles.heroOnline} />
+          <Text style={styles.heroBadgeText}>خبير عقاري · مدعوم بالذكاء الاصطناعي</Text>
+        </View>
+
+        {/* Silver divider */}
+        <View style={styles.heroDivider}>
+          <View style={styles.heroDividerLine} />
+          <Feather name="home" size={12} color="rgba(196,208,220,0.35)" style={{ marginHorizontal: 10 }} />
+          <View style={styles.heroDividerLine} />
+        </View>
       </View>
 
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === "ios" ? "padding" : "height"}
-        keyboardVerticalOffset={0}
       >
         <FlatList
           ref={flatListRef}
           data={[...messages].reverse()}
           keyExtractor={(item) => item.id}
           inverted
-          contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 20, paddingTop: 16 }}
-          renderItem={({ item }) => <MessageBubble message={item} colors={colors} />}
+          contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 16, paddingTop: 12 }}
+          renderItem={({ item }) => <MessageBubble message={item} />}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         />
 
-        {/* Input area */}
+        {/* Input bar */}
         <View style={[styles.inputArea, { paddingBottom: bottomPad }]}>
-          <View style={styles.inputAreaBg} />
           <LinearGradient
-            colors={["rgba(4,9,15,0.0)", "rgba(4,9,15,1)"]}
-            style={[StyleSheet.absoluteFill, { height: 30, top: -30 }]}
+            colors={["rgba(2,5,10,0)", "rgba(2,5,10,0.98)", "rgba(2,5,10,1)"]}
+            style={styles.inputFade}
             pointerEvents="none"
           />
-
           {selectedImageUri && (
-            <View style={styles.imagePreviewRow}>
+            <View style={styles.imgPreviewRow}>
               <Image source={{ uri: selectedImageUri }} style={styles.imgPreview} />
               <TouchableOpacity
                 onPress={() => { setSelectedImageBase64(null); setSelectedImageUri(null); }}
                 style={styles.removeImgBtn}
               >
-                <Feather name="x" size={11} color="#fff" />
+                <Feather name="x" size={10} color="#fff" />
               </TouchableOpacity>
             </View>
           )}
-
           <View style={styles.inputRow}>
             <TouchableOpacity
               onPress={sendMessage}
@@ -314,15 +308,19 @@ export default function AIAssistantScreen() {
               <LinearGradient
                 colors={
                   isLoading || (!input.trim() && !selectedImageBase64)
-                    ? ["#1A3360", "#1A3360"]
-                    : ["#C9A84C", "#E8D080"]
+                    ? ["rgba(21,38,64,0.8)", "rgba(15,30,53,0.8)"]
+                    : ["#8A9BB0", "#C4D0DC", "#E8EEF5"]
                 }
                 style={styles.sendBtn}
               >
                 {isLoading ? (
-                  <ActivityIndicator size="small" color="rgba(255,255,255,0.5)" />
+                  <ActivityIndicator size="small" color="rgba(255,255,255,0.35)" />
                 ) : (
-                  <Feather name="send" size={18} color={(!input.trim() && !selectedImageBase64) ? "#7A94BC" : "#060E1E"} />
+                  <Feather
+                    name="send"
+                    size={17}
+                    color={(!input.trim() && !selectedImageBase64) ? "#3A5070" : "#04080F"}
+                  />
                 )}
               </LinearGradient>
             </TouchableOpacity>
@@ -332,14 +330,18 @@ export default function AIAssistantScreen() {
               value={input}
               onChangeText={setInput}
               placeholder="اسألني عن العقارات في سوريا..."
-              placeholderTextColor="rgba(122,148,188,0.6)"
+              placeholderTextColor="rgba(107,132,160,0.5)"
               multiline
               maxLength={2000}
               textAlign="right"
             />
 
             <TouchableOpacity onPress={pickImage} activeOpacity={0.7} style={styles.imgBtn}>
-              <Feather name="image" size={20} color={selectedImageUri ? "#C9A84C" : "rgba(122,148,188,0.8)"} />
+              <Feather
+                name="image"
+                size={19}
+                color={selectedImageUri ? "#C4D0DC" : "rgba(107,132,160,0.7)"}
+              />
             </TouchableOpacity>
           </View>
         </View>
@@ -349,145 +351,210 @@ export default function AIAssistantScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#060E1E" },
-  orb: {
+  container: { flex: 1, backgroundColor: "#02050A" },
+
+  orb1: {
     position: "absolute",
-    width: 220,
-    height: 220,
-    borderRadius: 110,
-    backgroundColor: "rgba(201,168,76,0.06)",
-    shadowColor: "#C9A84C",
-    shadowOpacity: 0.15,
-    shadowRadius: 60,
-    shadowOffset: { width: 0, height: 0 },
+    right: -100,
+    width: 280,
+    height: 280,
+    borderRadius: 140,
+    backgroundColor: "rgba(36,62,90,0.35)",
   },
-  orbSmall: {
+  orb2: {
     position: "absolute",
-    width: 120,
-    height: 120,
-    borderRadius: 60,
-    backgroundColor: "rgba(27,58,107,0.3)",
+    left: -80,
+    width: 200,
+    height: 200,
+    borderRadius: 100,
+    backgroundColor: "rgba(20,38,64,0.4)",
   },
-  header: {
-    paddingHorizontal: 20,
-    paddingBottom: 16,
-    zIndex: 10,
+  orb3: {
+    position: "absolute",
+    right: 20,
+    width: 150,
+    height: 150,
+    borderRadius: 75,
+    backgroundColor: "rgba(15,32,53,0.3)",
   },
-  headerInner: {
-    flexDirection: "row-reverse",
+
+  heroSection: {
     alignItems: "center",
-    justifyContent: "space-between",
+    paddingBottom: 20,
+    paddingHorizontal: 24,
+    position: "relative",
+    overflow: "hidden",
   },
-  headerIconWrapper: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+  meshLine1: {
+    position: "absolute",
+    top: 60,
+    left: -SW * 0.3,
+    width: SW * 1.6,
+    height: 1,
+    backgroundColor: "rgba(196,208,220,0.07)",
+    transform: [{ rotate: "-12deg" }],
+  },
+  meshLine2: {
+    position: "absolute",
+    top: 80,
+    left: -SW * 0.3,
+    width: SW * 1.6,
+    height: 1,
+    backgroundColor: "rgba(196,208,220,0.05)",
+    transform: [{ rotate: "8deg" }],
+  },
+
+  heroOrbOuter: {
+    width: 110,
+    height: 110,
+    borderRadius: 55,
+    borderWidth: 1,
+    borderColor: "rgba(196,208,220,0.1)",
     alignItems: "center",
     justifyContent: "center",
-    shadowColor: "#C9A84C",
-    shadowOpacity: 0.5,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
+    marginBottom: 14,
+    shadowColor: "#C4D0DC",
+    shadowOpacity: 0.2,
+    shadowRadius: 30,
+    shadowOffset: { width: 0, height: 0 },
   },
-  headerTitle: {
-    fontSize: 22,
+  heroOrbMid: {
+    width: 82,
+    height: 82,
+    borderRadius: 41,
+    borderWidth: 1,
+    borderColor: "rgba(196,208,220,0.18)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  heroOrbInner: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    borderWidth: 1,
+    borderColor: "rgba(196,208,220,0.3)",
+    overflow: "hidden",
+  },
+  heroOrbCore: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+
+  heroTitle: {
+    fontSize: 26,
     fontFamily: "Inter_700Bold",
     color: "#FFFFFF",
-    textAlign: "right",
-    letterSpacing: -0.3,
+    letterSpacing: -0.5,
+    marginBottom: 8,
   },
-  headerSubtitle: {
-    fontSize: 12,
-    fontFamily: "Inter_400Regular",
-    color: "#C9A84C",
-    letterSpacing: 0.2,
+  heroBadge: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: 7,
+    backgroundColor: "rgba(196,208,220,0.07)",
+    borderWidth: 1,
+    borderColor: "rgba(196,208,220,0.14)",
+    borderRadius: 20,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    marginBottom: 18,
   },
-  onlineDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-    backgroundColor: "#10B981",
-  },
-  headerLine: {
-    height: 1,
-    marginTop: 14,
-    backgroundColor: "rgba(201,168,76,0.15)",
-  },
-  bubbleWrapper: {
-    flexDirection: "row",
-    alignItems: "flex-end",
-    marginVertical: 5,
-    gap: 8,
-  },
-  userWrapper: { justifyContent: "flex-start" },
-  assistantWrapper: { justifyContent: "flex-end" },
-  avatarWrapper: { flexShrink: 0, alignSelf: "flex-end" },
-  avatarGradient: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
+  heroOnline: { width: 7, height: 7, borderRadius: 3.5, backgroundColor: "#10B981" },
+  heroBadgeText: { fontSize: 12, fontFamily: "Inter_500Medium", color: "#94A8BE", letterSpacing: 0.2 },
+  heroDivider: { flexDirection: "row", alignItems: "center", width: "100%" },
+  heroDividerLine: { flex: 1, height: 1, backgroundColor: "rgba(196,208,220,0.1)" },
+
+  bubbleRow: { flexDirection: "row", alignItems: "flex-end", marginVertical: 5, gap: 8 },
+  userRow: { justifyContent: "flex-start" },
+  assistantRow: { justifyContent: "flex-end" },
+
+  aiAvatarWrap: { flexShrink: 0, alignSelf: "flex-end" },
+  aiAvatar: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     alignItems: "center",
     justifyContent: "center",
-    shadowColor: "#C9A84C",
-    shadowOpacity: 0.5,
-    shadowRadius: 8,
+    position: "relative",
+    borderWidth: 1,
+    borderColor: "rgba(196,208,220,0.25)",
+    shadowColor: "#C4D0DC",
+    shadowOpacity: 0.25,
+    shadowRadius: 10,
     shadowOffset: { width: 0, height: 0 },
   },
+  aiAvatarRing: {
+    position: "absolute",
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: "rgba(196,208,220,0.15)",
+  },
+  userAvatarWrap: { flexShrink: 0, alignSelf: "flex-end" },
   userAvatar: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     alignItems: "center",
     justifyContent: "center",
+    borderWidth: 1,
+    borderColor: "rgba(21,38,64,0.8)",
   },
-  imageWrapper: { marginBottom: 4, borderRadius: 14, overflow: "hidden" },
-  messageImage: { width: 200, height: 150 },
+
+  msgImage: { width: 200, height: 150, borderRadius: 14, marginBottom: 5 },
   bubble: {
     borderRadius: 20,
-    padding: 13,
     paddingHorizontal: 16,
+    paddingVertical: 12,
     overflow: "hidden",
     position: "relative",
   },
   userBubble: {
     borderBottomRightRadius: 5,
-    overflow: "hidden",
     borderWidth: 1,
-    borderColor: "rgba(27,58,107,0.6)",
+    borderColor: "rgba(36,62,90,0.7)",
   },
-  assistantBubble: {
-    backgroundColor: "rgba(13,30,56,0.9)",
+  aiBubble: {
+    backgroundColor: "rgba(11,24,40,0.92)",
     borderBottomLeftRadius: 5,
     borderWidth: 1,
+    borderColor: "rgba(196,208,220,0.14)",
     borderLeftWidth: 2,
-    borderLeftColor: "rgba(201,168,76,0.5)",
+    borderLeftColor: "rgba(196,208,220,0.4)",
   },
-  messageText: {
+  bubbleText: {
     fontSize: 15,
     lineHeight: 25,
     fontFamily: "Inter_400Regular",
+    color: "#E8EEF5",
+    textAlign: "right",
+    writingDirection: "rtl",
   },
+
   inputArea: {
-    paddingHorizontal: 16,
-    paddingTop: 10,
+    paddingHorizontal: 14,
+    paddingTop: 8,
     position: "relative",
+    backgroundColor: "rgba(2,5,10,0.98)",
   },
-  inputAreaBg: {
+  inputFade: {
     position: "absolute",
-    top: 0,
+    top: -40,
     left: 0,
     right: 0,
-    bottom: 0,
-    backgroundColor: "rgba(4,9,15,0.97)",
+    height: 40,
+    pointerEvents: "none" as any,
   },
-  imagePreviewRow: { marginBottom: 8, position: "relative", alignSelf: "flex-end" },
-  imgPreview: { width: 60, height: 60, borderRadius: 10, borderWidth: 1, borderColor: "rgba(201,168,76,0.4)" },
+  imgPreviewRow: { marginBottom: 8, alignSelf: "flex-end", position: "relative" },
+  imgPreview: { width: 58, height: 58, borderRadius: 10, borderWidth: 1, borderColor: "rgba(196,208,220,0.25)" },
   removeImgBtn: {
     position: "absolute",
     top: -5,
     right: -5,
-    width: 18,
-    height: 18,
+    width: 17,
+    height: 17,
     borderRadius: 9,
     backgroundColor: "#EF4444",
     alignItems: "center",
@@ -498,9 +565,9 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: "rgba(13,30,56,0.8)",
+    backgroundColor: "rgba(11,24,40,0.9)",
     borderWidth: 1,
-    borderColor: "rgba(26,51,96,0.8)",
+    borderColor: "rgba(21,38,64,0.8)",
     alignItems: "center",
     justifyContent: "center",
     flexShrink: 0,
@@ -509,13 +576,13 @@ const styles = StyleSheet.create({
     flex: 1,
     borderRadius: 22,
     borderWidth: 1,
-    borderColor: "rgba(26,51,96,0.8)",
-    backgroundColor: "rgba(13,30,56,0.8)",
+    borderColor: "rgba(21,38,64,0.9)",
+    backgroundColor: "rgba(11,24,40,0.9)",
     paddingHorizontal: 18,
     paddingVertical: 11,
     fontSize: 15,
     fontFamily: "Inter_400Regular",
-    color: "#FFFFFF",
+    color: "#E8EEF5",
     maxHeight: 120,
     minHeight: 44,
   },
@@ -526,8 +593,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     flexShrink: 0,
-    shadowColor: "#C9A84C",
-    shadowOpacity: 0.4,
+    shadowColor: "#C4D0DC",
+    shadowOpacity: 0.3,
     shadowRadius: 10,
     shadowOffset: { width: 0, height: 4 },
   },

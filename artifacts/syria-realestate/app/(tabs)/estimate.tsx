@@ -17,17 +17,16 @@ import { useColors } from "@/hooks/useColors";
 
 const CITIES = [
   "دمشق", "ريف دمشق", "حلب", "حمص", "اللاذقية",
-  "طرطوس", "حماة", "دير الزور", "السويداء", "درعا",
-  "الحسكة", "إدلب",
+  "طرطوس", "حماة", "دير الزور", "السويداء", "درعا", "الحسكة", "إدلب",
 ];
 
 const PROPERTY_TYPES = [
-  { key: "apartment", label: "شقة" },
-  { key: "villa", label: "فيلا" },
-  { key: "store", label: "محل تجاري" },
-  { key: "land", label: "أرض" },
-  { key: "building", label: "عمارة" },
-  { key: "studio", label: "استديو" },
+  { key: "apartment", label: "شقة", icon: "home" },
+  { key: "villa", label: "فيلا", icon: "sun" },
+  { key: "store", label: "محل", icon: "shopping-bag" },
+  { key: "land", label: "أرض", icon: "map" },
+  { key: "building", label: "عمارة", icon: "layers" },
+  { key: "studio", label: "استديو", icon: "square" },
 ];
 
 const CONDITIONS = [
@@ -39,13 +38,13 @@ const CONDITIONS = [
 ];
 
 const FEATURES = [
-  { key: "parking", label: "موقف سيارة", icon: "truck" },
+  { key: "parking", label: "موقف", icon: "truck" },
   { key: "elevator", label: "مصعد", icon: "arrow-up" },
-  { key: "garden", label: "حديقة", icon: "sun" },
+  { key: "garden", label: "حديقة", icon: "feather" },
   { key: "balcony", label: "شرفة", icon: "wind" },
-  { key: "ac", label: "تكييف مركزي", icon: "thermometer" },
-  { key: "heating", label: "تدفئة مركزية", icon: "cloud-snow" },
-  { key: "security", label: "حراسة أمنية", icon: "shield" },
+  { key: "ac", label: "تكييف", icon: "thermometer" },
+  { key: "heating", label: "تدفئة", icon: "cloud-snow" },
+  { key: "security", label: "حراسة", icon: "shield" },
   { key: "storage", label: "مستودع", icon: "box" },
 ];
 
@@ -59,25 +58,20 @@ interface EstimateResult {
   marketInsight: string;
 }
 
-function formatNum(n: number, currency: string) {
-  if (currency === "USD") {
-    return `$${n.toLocaleString("en-US")}`;
-  }
-  return `${(n / 1000000).toFixed(1)} مليون ل.س`;
-}
-
-function ConfidenceBar({ value, colors }: { value: number; colors: any }) {
-  const color = value >= 75 ? colors.success : value >= 50 ? colors.gold : colors.destructive;
+function NumberInput({ label, value, onChange, placeholder }: { label: string; value: string; onChange: (v: string) => void; placeholder: string }) {
   return (
-    <View>
-      <View style={{ flexDirection: "row-reverse", justifyContent: "space-between", marginBottom: 6 }}>
-        <Text style={{ color: colors.mutedForeground, fontSize: 13, fontFamily: "Inter_400Regular" }}>
-          مستوى الدقة
-        </Text>
-        <Text style={{ color, fontSize: 14, fontFamily: "Inter_700Bold" }}>{value}%</Text>
-      </View>
-      <View style={{ height: 6, backgroundColor: colors.border, borderRadius: 3, overflow: "hidden" }}>
-        <View style={{ width: `${value}%`, height: "100%", backgroundColor: color, borderRadius: 3 }} />
+    <View style={{ flex: 1 }}>
+      <Text style={styles.inputLabel}>{label}</Text>
+      <View style={styles.numInputWrapper}>
+        <TextInput
+          style={styles.numInput}
+          value={value}
+          onChangeText={onChange}
+          placeholder={placeholder}
+          placeholderTextColor="rgba(122,148,188,0.5)"
+          keyboardType="numeric"
+          textAlign="right"
+        />
       </View>
     </View>
   );
@@ -100,23 +94,18 @@ export default function EstimateScreen() {
   const [error, setError] = useState<string | null>(null);
   const [showCityPicker, setShowCityPicker] = useState(false);
 
-  const toggleFeature = (key: string) => {
-    setFeatures((prev) =>
-      prev.includes(key) ? prev.filter((f) => f !== key) : [...prev, key]
-    );
-  };
+  const toggleFeature = (key: string) =>
+    setFeatures((prev) => (prev.includes(key) ? prev.filter((f) => f !== key) : [...prev, key]));
 
   const handleEstimate = async () => {
     if (!size || !neighborhood) {
-      setError("يرجى تعبئة الحي والمساحة على الأقل");
+      setError("يرجى إدخال الحي والمساحة على الأقل");
       return;
     }
-
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     setIsLoading(true);
     setError(null);
     setResult(null);
-
     try {
       const response = await fetch(
         `https://${process.env.EXPO_PUBLIC_DOMAIN}/api/ai/estimate`,
@@ -133,13 +122,12 @@ export default function EstimateScreen() {
           }),
         }
       );
-
       const data = await response.json();
       if (data.success) {
         setResult(data.estimate);
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       } else {
-        setError(data.error || "حدث خطأ في التقدير");
+        setError(data.error || "حدث خطأ");
       }
     } catch {
       setError("تعذر الاتصال بالخادم");
@@ -148,199 +136,168 @@ export default function EstimateScreen() {
     }
   };
 
-  const impactColor = (impact: string) => {
-    if (impact === "positive") return colors.success;
-    if (impact === "negative") return colors.destructive;
-    return colors.mutedForeground;
-  };
+  const impactColor = (impact: string) =>
+    impact === "positive" ? "#10B981" : impact === "negative" ? "#EF4444" : "#7A94BC";
+  const impactIcon = (impact: string) =>
+    impact === "positive" ? "arrow-up-right" : impact === "negative" ? "arrow-down-right" : "minus";
 
-  const impactIcon = (impact: string): string => {
-    if (impact === "positive") return "arrow-up-right";
-    if (impact === "negative") return "arrow-down-right";
-    return "minus";
-  };
+  const topPad = insets.top + (Platform.OS === "web" ? 67 : 0);
+  const bottomPad = 80 + insets.bottom + (Platform.OS === "web" ? 34 : 0);
 
   return (
-    <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <LinearGradient
-        colors={[colors.navyDark, colors.background]}
-        style={[styles.header, { paddingTop: insets.top + (Platform.OS === "web" ? 67 : 0) }]}
-      >
-        <View style={styles.headerContent}>
-          <View style={[styles.headerIcon, { backgroundColor: colors.primary + "30", borderColor: colors.primary + "50" }]}>
-            <Feather name="trending-up" size={20} color={colors.primary} />
-          </View>
+    <View style={styles.container}>
+      <LinearGradient colors={["#04090F", "#060E1E", "#0A1628"]} style={StyleSheet.absoluteFill} />
+      <View style={[styles.orb, { top: topPad, left: -80 }]} />
+
+      {/* Header */}
+      <View style={[styles.header, { paddingTop: topPad + 16 }]}>
+        <View style={styles.headerInner}>
           <View>
-            <Text style={[styles.headerTitle, { color: colors.foreground }]}>
-              تخمين الأسعار
-            </Text>
-            <Text style={[styles.headerSubtitle, { color: colors.gold }]}>
-              تقدير دقيق بالذكاء الاصطناعي
-            </Text>
+            <Text style={styles.headerTitle}>تخمين الأسعار</Text>
+            <Text style={styles.headerSubtitle}>تقدير دقيق بالذكاء الاصطناعي</Text>
           </View>
+          <LinearGradient colors={["#1B3A6B", "#142845"]} style={styles.headerIconBg}>
+            <Feather name="trending-up" size={20} color="#C9A84C" />
+          </LinearGradient>
         </View>
-      </LinearGradient>
+        <View style={styles.headerLine} />
+      </View>
 
       <ScrollView
         style={{ flex: 1 }}
-        contentContainerStyle={[
-          styles.scrollContent,
-          { paddingBottom: 100 + insets.bottom + (Platform.OS === "web" ? 34 : 0) },
-        ]}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: bottomPad, gap: 14 }}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        {/* City selector */}
-        <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <Text style={[styles.sectionTitle, { color: colors.foreground }]}>الموقع</Text>
+        {/* Location card */}
+        <View style={styles.card}>
+          <View style={styles.cardHeader}>
+            <View style={styles.cardDot} />
+            <Text style={styles.cardTitle}>الموقع</Text>
+          </View>
 
-          <Text style={[styles.label, { color: colors.mutedForeground }]}>المدينة</Text>
-          <TouchableOpacity
-            onPress={() => setShowCityPicker(!showCityPicker)}
-            style={[styles.selector, { backgroundColor: colors.input, borderColor: colors.border }]}
-          >
-            <Feather name={showCityPicker ? "chevron-up" : "chevron-down"} size={18} color={colors.mutedForeground} />
-            <Text style={[styles.selectorText, { color: colors.foreground }]}>{city}</Text>
+          <Text style={styles.inputLabel}>المدينة</Text>
+          <TouchableOpacity onPress={() => setShowCityPicker(!showCityPicker)} style={styles.selector} activeOpacity={0.8}>
+            <Feather name={showCityPicker ? "chevron-up" : "chevron-down"} size={16} color="rgba(122,148,188,0.7)" />
+            <Text style={styles.selectorText}>{city}</Text>
           </TouchableOpacity>
 
           {showCityPicker && (
-            <View style={[styles.cityGrid, { borderColor: colors.border }]}>
+            <View style={styles.cityGrid}>
               {CITIES.map((c) => (
                 <TouchableOpacity
                   key={c}
                   onPress={() => { setCity(c); setShowCityPicker(false); }}
+                  activeOpacity={0.8}
                   style={[
                     styles.cityChip,
-                    { borderColor: city === c ? colors.primary : colors.border },
-                    city === c && { backgroundColor: colors.primary + "20" },
+                    city === c && { borderColor: "#C9A84C", backgroundColor: "rgba(201,168,76,0.12)" },
                   ]}
                 >
-                  <Text style={[styles.cityChipText, { color: city === c ? colors.primary : colors.mutedForeground }]}>
-                    {c}
-                  </Text>
+                  <Text style={[styles.cityChipText, city === c && { color: "#C9A84C" }]}>{c}</Text>
                 </TouchableOpacity>
               ))}
             </View>
           )}
 
-          <Text style={[styles.label, { color: colors.mutedForeground, marginTop: 12 }]}>الحي / المنطقة</Text>
-          <TextInput
-            style={[styles.input, { backgroundColor: colors.input, color: colors.foreground, borderColor: colors.border }]}
-            value={neighborhood}
-            onChangeText={setNeighborhood}
-            placeholder="مثال: المزة، شارع الثورة..."
-            placeholderTextColor={colors.mutedForeground}
-            textAlign="right"
-          />
+          <Text style={[styles.inputLabel, { marginTop: 12 }]}>الحي / المنطقة</Text>
+          <View style={styles.textInputWrapper}>
+            <TextInput
+              style={styles.cardTextInput}
+              value={neighborhood}
+              onChangeText={setNeighborhood}
+              placeholder="مثال: المزة، العزيزية..."
+              placeholderTextColor="rgba(122,148,188,0.5)"
+              textAlign="right"
+            />
+          </View>
         </View>
 
         {/* Property type */}
-        <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <Text style={[styles.sectionTitle, { color: colors.foreground }]}>نوع العقار</Text>
+        <View style={styles.card}>
+          <View style={styles.cardHeader}>
+            <View style={styles.cardDot} />
+            <Text style={styles.cardTitle}>نوع العقار</Text>
+          </View>
           <View style={styles.typeGrid}>
-            {PROPERTY_TYPES.map((pt) => (
-              <TouchableOpacity
-                key={pt.key}
-                onPress={() => setPropertyType(pt.key)}
-                style={[
-                  styles.typeChip,
-                  { borderColor: propertyType === pt.key ? colors.primary : colors.border },
-                  propertyType === pt.key && { backgroundColor: colors.primary + "20" },
-                ]}
-              >
-                <Text style={[styles.typeChipText, { color: propertyType === pt.key ? colors.primary : colors.mutedForeground }]}>
-                  {pt.label}
-                </Text>
-              </TouchableOpacity>
-            ))}
+            {PROPERTY_TYPES.map((pt) => {
+              const active = propertyType === pt.key;
+              return (
+                <TouchableOpacity
+                  key={pt.key}
+                  onPress={() => setPropertyType(pt.key)}
+                  activeOpacity={0.8}
+                  style={[styles.typeCard, active && { borderColor: "#C9A84C" }]}
+                >
+                  {active && (
+                    <LinearGradient
+                      colors={["rgba(201,168,76,0.2)", "rgba(201,168,76,0.05)"]}
+                      style={StyleSheet.absoluteFill}
+                      borderRadius={12}
+                    />
+                  )}
+                  <Feather name={pt.icon as any} size={20} color={active ? "#C9A84C" : "#7A94BC"} />
+                  <Text style={[styles.typeCardLabel, active && { color: "#C9A84C" }]}>{pt.label}</Text>
+                </TouchableOpacity>
+              );
+            })}
           </View>
         </View>
 
-        {/* Size & Rooms */}
-        <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <Text style={[styles.sectionTitle, { color: colors.foreground }]}>المواصفات</Text>
-
-          <View style={styles.row}>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.label, { color: colors.mutedForeground }]}>المساحة (م²)</Text>
-              <TextInput
-                style={[styles.input, { backgroundColor: colors.input, color: colors.foreground, borderColor: colors.border }]}
-                value={size}
-                onChangeText={setSize}
-                placeholder="120"
-                placeholderTextColor={colors.mutedForeground}
-                keyboardType="numeric"
-                textAlign="right"
-              />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.label, { color: colors.mutedForeground }]}>الطابق</Text>
-              <TextInput
-                style={[styles.input, { backgroundColor: colors.input, color: colors.foreground, borderColor: colors.border }]}
-                value={floor}
-                onChangeText={setFloor}
-                placeholder="3"
-                placeholderTextColor={colors.mutedForeground}
-                keyboardType="numeric"
-                textAlign="right"
-              />
-            </View>
+        {/* Specs */}
+        <View style={styles.card}>
+          <View style={styles.cardHeader}>
+            <View style={styles.cardDot} />
+            <Text style={styles.cardTitle}>المواصفات</Text>
           </View>
-
-          <View style={styles.row}>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.label, { color: colors.mutedForeground }]}>عدد الغرف</Text>
-              <TextInput
-                style={[styles.input, { backgroundColor: colors.input, color: colors.foreground, borderColor: colors.border }]}
-                value={rooms}
-                onChangeText={setRooms}
-                placeholder="3"
-                placeholderTextColor={colors.mutedForeground}
-                keyboardType="numeric"
-                textAlign="right"
-              />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.label, { color: colors.mutedForeground }]}>الحمامات</Text>
-              <TextInput
-                style={[styles.input, { backgroundColor: colors.input, color: colors.foreground, borderColor: colors.border }]}
-                value={bathrooms}
-                onChangeText={setBathrooms}
-                placeholder="2"
-                placeholderTextColor={colors.mutedForeground}
-                keyboardType="numeric"
-                textAlign="right"
-              />
-            </View>
+          <View style={{ flexDirection: "row-reverse", gap: 10 }}>
+            <NumberInput label="المساحة (م²)" value={size} onChange={setSize} placeholder="120" />
+            <NumberInput label="الطابق" value={floor} onChange={setFloor} placeholder="3" />
+          </View>
+          <View style={{ flexDirection: "row-reverse", gap: 10, marginTop: 10 }}>
+            <NumberInput label="الغرف" value={rooms} onChange={setRooms} placeholder="3" />
+            <NumberInput label="الحمامات" value={bathrooms} onChange={setBathrooms} placeholder="2" />
           </View>
         </View>
 
         {/* Condition */}
-        <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <Text style={[styles.sectionTitle, { color: colors.foreground }]}>حالة العقار</Text>
-          <View style={styles.conditionGrid}>
-            {CONDITIONS.map((c) => (
-              <TouchableOpacity
-                key={c.key}
-                onPress={() => setCondition(c.key)}
-                style={[
-                  styles.conditionChip,
-                  { borderColor: condition === c.key ? c.color : colors.border },
-                  condition === c.key && { backgroundColor: c.color + "20" },
-                ]}
-              >
-                <View style={[styles.dot, { backgroundColor: c.color }]} />
-                <Text style={[styles.conditionText, { color: condition === c.key ? c.color : colors.mutedForeground }]}>
-                  {c.label}
-                </Text>
-              </TouchableOpacity>
-            ))}
+        <View style={styles.card}>
+          <View style={styles.cardHeader}>
+            <View style={styles.cardDot} />
+            <Text style={styles.cardTitle}>حالة العقار</Text>
+          </View>
+          <View style={{ gap: 8 }}>
+            {CONDITIONS.map((c) => {
+              const active = condition === c.key;
+              return (
+                <TouchableOpacity
+                  key={c.key}
+                  onPress={() => setCondition(c.key)}
+                  activeOpacity={0.8}
+                  style={[
+                    styles.conditionRow,
+                    active && { borderColor: c.color, backgroundColor: `${c.color}18` },
+                  ]}
+                >
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                    {active && <Feather name="check" size={14} color={c.color} />}
+                  </View>
+                  <View style={{ flexDirection: "row-reverse", alignItems: "center", gap: 10, flex: 1 }}>
+                    <View style={[styles.conditionDot, { backgroundColor: c.color }]} />
+                    <Text style={[styles.conditionLabel, active && { color: c.color }]}>{c.label}</Text>
+                  </View>
+                </TouchableOpacity>
+              );
+            })}
           </View>
         </View>
 
         {/* Features */}
-        <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <Text style={[styles.sectionTitle, { color: colors.foreground }]}>المميزات</Text>
+        <View style={styles.card}>
+          <View style={styles.cardHeader}>
+            <View style={styles.cardDot} />
+            <Text style={styles.cardTitle}>المميزات</Text>
+          </View>
           <View style={styles.featuresGrid}>
             {FEATURES.map((f) => {
               const active = features.includes(f.key);
@@ -348,16 +305,14 @@ export default function EstimateScreen() {
                 <TouchableOpacity
                   key={f.key}
                   onPress={() => toggleFeature(f.key)}
+                  activeOpacity={0.8}
                   style={[
                     styles.featureChip,
-                    { borderColor: active ? colors.primary : colors.border },
-                    active && { backgroundColor: colors.primary + "20" },
+                    active && { borderColor: "#C9A84C", backgroundColor: "rgba(201,168,76,0.12)" },
                   ]}
                 >
-                  <Feather name={f.icon as any} size={14} color={active ? colors.primary : colors.mutedForeground} />
-                  <Text style={[styles.featureText, { color: active ? colors.primary : colors.mutedForeground }]}>
-                    {f.label}
-                  </Text>
+                  <Feather name={f.icon as any} size={14} color={active ? "#C9A84C" : "#7A94BC"} />
+                  <Text style={[styles.featureLabel, active && { color: "#C9A84C" }]}>{f.label}</Text>
                 </TouchableOpacity>
               );
             })}
@@ -365,76 +320,98 @@ export default function EstimateScreen() {
         </View>
 
         {error && (
-          <View style={[styles.errorBox, { backgroundColor: colors.destructive + "20", borderColor: colors.destructive }]}>
-            <Feather name="alert-circle" size={16} color={colors.destructive} />
-            <Text style={[styles.errorText, { color: colors.destructive }]}>{error}</Text>
+          <View style={styles.errorBox}>
+            <Feather name="alert-circle" size={15} color="#EF4444" />
+            <Text style={styles.errorText}>{error}</Text>
           </View>
         )}
 
-        <TouchableOpacity
-          onPress={handleEstimate}
-          disabled={isLoading}
-          style={[styles.estimateButton, { backgroundColor: colors.primary, opacity: isLoading ? 0.7 : 1 }]}
-        >
-          {isLoading ? (
-            <ActivityIndicator color={colors.primaryForeground} />
-          ) : (
-            <>
-              <Feather name="zap" size={20} color={colors.primaryForeground} />
-              <Text style={[styles.estimateButtonText, { color: colors.primaryForeground }]}>
-                احسب السعر التقديري
-              </Text>
-            </>
-          )}
+        {/* Estimate button */}
+        <TouchableOpacity onPress={handleEstimate} disabled={isLoading} activeOpacity={0.85}>
+          <LinearGradient
+            colors={isLoading ? ["#1A3360", "#1A3360"] : ["#C9A84C", "#E8D080", "#C9A84C"]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+            style={styles.estimateBtn}
+          >
+            {isLoading ? (
+              <>
+                <ActivityIndicator color="rgba(255,255,255,0.6)" size="small" />
+                <Text style={[styles.estimateBtnText, { color: "rgba(255,255,255,0.5)" }]}>
+                  جاري الحساب...
+                </Text>
+              </>
+            ) : (
+              <>
+                <Feather name="zap" size={20} color="#060E1E" />
+                <Text style={styles.estimateBtnText}>احسب السعر التقديري</Text>
+              </>
+            )}
+          </LinearGradient>
         </TouchableOpacity>
 
+        {/* Result */}
         {result && (
-          <View style={[styles.resultCard, { backgroundColor: colors.card, borderColor: colors.gold }]}>
+          <View style={styles.resultCard}>
             <LinearGradient
-              colors={[colors.gold + "20", "transparent"]}
-              style={styles.resultGradient}
+              colors={["rgba(201,168,76,0.1)", "rgba(201,168,76,0.02)", "transparent"]}
+              style={StyleSheet.absoluteFill}
+              borderRadius={20}
             />
-            <Text style={[styles.resultTitle, { color: colors.gold }]}>نتيجة التخمين</Text>
+            <View style={styles.resultGoldLine} />
 
-            <Text style={[styles.priceMain, { color: colors.foreground }]}>
+            <Text style={styles.resultLabel}>السعر التقديري</Text>
+            <Text style={styles.resultPriceMain}>
               ${result.priceUSD?.average?.toLocaleString("en-US")}
             </Text>
-            <Text style={[styles.priceRange, { color: colors.mutedForeground }]}>
-              ${result.priceUSD?.min?.toLocaleString()} – ${result.priceUSD?.max?.toLocaleString()}
+            <Text style={styles.resultRange}>
+              ${result.priceUSD?.min?.toLocaleString()} — ${result.priceUSD?.max?.toLocaleString()}
             </Text>
 
-            <View style={[styles.divider, { backgroundColor: colors.border }]} />
-
-            <View style={styles.priceRow}>
-              <Text style={[styles.priceSYP, { color: colors.goldLight }]}>
-                {(result.priceSYP?.average / 1000000)?.toFixed(1)} مليون ل.س
+            <View style={styles.resultRow}>
+              <Text style={styles.resultSYP}>
+                {(result.priceSYP?.average / 1_000_000)?.toFixed(1)} مليون ل.س
               </Text>
-              <Text style={[styles.priceLabel, { color: colors.mutedForeground }]}>السعر بالليرة السورية</Text>
+              <Text style={styles.resultSYPLabel}>بالليرة السورية</Text>
             </View>
 
-            {result.pricePerSqm && (
-              <View style={styles.priceRow}>
-                <Text style={[styles.priceSYP, { color: colors.foreground }]}>
+            {result.pricePerSqm?.usd && (
+              <View style={[styles.resultRow, { marginTop: 2 }]}>
+                <Text style={[styles.resultSYP, { color: "#fff", fontSize: 15 }]}>
                   ${result.pricePerSqm.usd?.toLocaleString()} / م²
                 </Text>
-                <Text style={[styles.priceLabel, { color: colors.mutedForeground }]}>سعر المتر المربع</Text>
+                <Text style={styles.resultSYPLabel}>سعر المتر</Text>
               </View>
             )}
 
-            <View style={[styles.divider, { backgroundColor: colors.border }]} />
+            <View style={styles.divider} />
 
-            <ConfidenceBar value={result.confidence} colors={colors} />
+            {/* Confidence */}
+            <View style={{ flexDirection: "row-reverse", justifyContent: "space-between", marginBottom: 8 }}>
+              <Text style={styles.smallLabel}>دقة التقدير</Text>
+              <Text style={[styles.smallLabel, { color: result.confidence >= 75 ? "#10B981" : "#F59E0B" }]}>
+                {result.confidence}%
+              </Text>
+            </View>
+            <View style={styles.confBar}>
+              <LinearGradient
+                colors={result.confidence >= 75 ? ["#10B981", "#34D399"] : ["#F59E0B", "#FCD34D"]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={[styles.confFill, { width: `${result.confidence}%` as any }]}
+              />
+            </View>
 
             {result.factors && result.factors.length > 0 && (
               <>
-                <View style={[styles.divider, { backgroundColor: colors.border }]} />
-                <Text style={[styles.factorsTitle, { color: colors.foreground }]}>العوامل المؤثرة</Text>
+                <View style={styles.divider} />
+                <Text style={styles.factorTitle}>العوامل المؤثرة</Text>
                 {result.factors.map((f, i) => (
                   <View key={i} style={styles.factorRow}>
-                    <Feather name={impactIcon(f.impact) as any} size={14} color={impactColor(f.impact)} style={{ marginLeft: 8 }} />
+                    <Feather name={impactIcon(f.impact) as any} size={13} color={impactColor(f.impact)} style={{ marginLeft: 8, marginTop: 2 }} />
                     <View style={{ flex: 1 }}>
-                      <Text style={[styles.factorLabel, { color: colors.foreground, textAlign: "right" }]}>{f.label}</Text>
-                      <Text style={[styles.factorDesc, { color: colors.mutedForeground, textAlign: "right" }]}>{f.description}</Text>
+                      <Text style={[styles.factorLabel, { color: impactColor(f.impact) }]}>{f.label}</Text>
+                      <Text style={styles.factorDesc}>{f.description}</Text>
                     </View>
                   </View>
                 ))}
@@ -443,21 +420,17 @@ export default function EstimateScreen() {
 
             {result.recommendation && (
               <>
-                <View style={[styles.divider, { backgroundColor: colors.border }]} />
-                <View style={[styles.recommendBox, { backgroundColor: colors.success + "15", borderColor: colors.success + "40" }]}>
-                  <Feather name="star" size={14} color={colors.success} style={{ marginBottom: 4 }} />
-                  <Text style={[styles.recommendText, { color: colors.success, textAlign: "right" }]}>
-                    {result.recommendation}
-                  </Text>
+                <View style={styles.divider} />
+                <View style={styles.recommendBox}>
+                  <Feather name="star" size={13} color="#10B981" style={{ marginBottom: 4 }} />
+                  <Text style={styles.recommendText}>{result.recommendation}</Text>
                 </View>
               </>
             )}
 
             {result.marketInsight && (
-              <View style={[styles.insightBox, { backgroundColor: colors.muted, borderColor: colors.border }]}>
-                <Text style={[styles.insightText, { color: colors.mutedForeground, textAlign: "right" }]}>
-                  {result.marketInsight}
-                </Text>
+              <View style={styles.insightBox}>
+                <Text style={styles.insightText}>{result.marketInsight}</Text>
               </View>
             )}
           </View>
@@ -468,52 +441,191 @@ export default function EstimateScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
+  container: { flex: 1, backgroundColor: "#060E1E" },
+  orb: {
+    position: "absolute",
+    width: 200,
+    height: 200,
+    borderRadius: 100,
+    backgroundColor: "rgba(27,58,107,0.2)",
+  },
   header: { paddingHorizontal: 20, paddingBottom: 16 },
-  headerContent: { flexDirection: "row-reverse", alignItems: "center", gap: 12 },
-  headerIcon: { width: 42, height: 42, borderRadius: 21, borderWidth: 1, alignItems: "center", justifyContent: "center" },
-  headerTitle: { fontSize: 18, fontFamily: "Inter_700Bold", textAlign: "right" },
-  headerSubtitle: { fontSize: 13, fontFamily: "Inter_400Regular", textAlign: "right" },
-  scrollContent: { paddingHorizontal: 16, paddingTop: 12, gap: 12 },
-  card: { borderRadius: 16, borderWidth: 1, padding: 16 },
-  sectionTitle: { fontSize: 16, fontFamily: "Inter_700Bold", textAlign: "right", marginBottom: 12 },
-  label: { fontSize: 13, fontFamily: "Inter_500Medium", textAlign: "right", marginBottom: 6 },
-  selector: { flexDirection: "row-reverse", alignItems: "center", justifyContent: "space-between", borderRadius: 10, borderWidth: 1, paddingHorizontal: 14, paddingVertical: 12 },
-  selectorText: { fontSize: 15, fontFamily: "Inter_500Medium" },
-  cityGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 8, borderTopWidth: 1, paddingTop: 10 },
-  cityChip: { borderRadius: 20, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 6 },
-  cityChipText: { fontSize: 13, fontFamily: "Inter_500Medium" },
-  input: { borderRadius: 10, borderWidth: 1, paddingHorizontal: 14, paddingVertical: 12, fontSize: 15, fontFamily: "Inter_400Regular" },
-  row: { flexDirection: "row-reverse", gap: 12 },
-  typeGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  typeChip: { borderRadius: 20, borderWidth: 1, paddingHorizontal: 16, paddingVertical: 8 },
-  typeChipText: { fontSize: 14, fontFamily: "Inter_500Medium" },
-  conditionGrid: { flexDirection: "column", gap: 8 },
-  conditionChip: { flexDirection: "row-reverse", alignItems: "center", gap: 8, borderRadius: 10, borderWidth: 1, paddingHorizontal: 14, paddingVertical: 10 },
-  dot: { width: 8, height: 8, borderRadius: 4 },
-  conditionText: { fontSize: 14, fontFamily: "Inter_500Medium" },
+  headerInner: { flexDirection: "row-reverse", alignItems: "center", justifyContent: "space-between" },
+  headerIconBg: { width: 48, height: 48, borderRadius: 24, alignItems: "center", justifyContent: "center" },
+  headerTitle: { fontSize: 22, fontFamily: "Inter_700Bold", color: "#FFFFFF", textAlign: "right", letterSpacing: -0.3 },
+  headerSubtitle: { fontSize: 12, fontFamily: "Inter_400Regular", color: "#C9A84C", marginTop: 2, textAlign: "right" },
+  headerLine: { height: 1, marginTop: 14, backgroundColor: "rgba(201,168,76,0.15)" },
+  card: {
+    backgroundColor: "rgba(13,30,56,0.6)",
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: "rgba(26,51,96,0.8)",
+    padding: 18,
+    overflow: "hidden",
+  },
+  cardHeader: { flexDirection: "row-reverse", alignItems: "center", gap: 8, marginBottom: 14 },
+  cardDot: { width: 4, height: 18, borderRadius: 2, backgroundColor: "#C9A84C" },
+  cardTitle: { fontSize: 16, fontFamily: "Inter_700Bold", color: "#FFFFFF" },
+  inputLabel: { fontSize: 12, fontFamily: "Inter_500Medium", color: "#7A94BC", textAlign: "right", marginBottom: 8, letterSpacing: 0.2 },
+  selector: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    justifyContent: "space-between",
+    backgroundColor: "rgba(6,14,30,0.8)",
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "rgba(26,51,96,0.8)",
+    paddingHorizontal: 16,
+    paddingVertical: 13,
+  },
+  selectorText: { fontSize: 15, fontFamily: "Inter_500Medium", color: "#FFFFFF" },
+  cityGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+    marginTop: 10,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: "rgba(26,51,96,0.5)",
+  },
+  cityChip: {
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: "rgba(26,51,96,0.8)",
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+  },
+  cityChipText: { fontSize: 13, fontFamily: "Inter_500Medium", color: "#7A94BC" },
+  textInputWrapper: {
+    backgroundColor: "rgba(6,14,30,0.8)",
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "rgba(26,51,96,0.8)",
+  },
+  cardTextInput: {
+    paddingHorizontal: 16,
+    paddingVertical: 13,
+    fontSize: 15,
+    fontFamily: "Inter_400Regular",
+    color: "#FFFFFF",
+  },
+  typeGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
+  typeCard: {
+    width: "30%",
+    aspectRatio: 1.1,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: "rgba(26,51,96,0.8)",
+    backgroundColor: "rgba(6,14,30,0.6)",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    overflow: "hidden",
+  },
+  typeCardLabel: { fontSize: 13, fontFamily: "Inter_600SemiBold", color: "#7A94BC" },
+  numInputWrapper: {
+    backgroundColor: "rgba(6,14,30,0.8)",
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "rgba(26,51,96,0.8)",
+  },
+  numInput: { paddingHorizontal: 14, paddingVertical: 12, fontSize: 15, fontFamily: "Inter_400Regular", color: "#FFFFFF" },
+  conditionRow: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    justifyContent: "space-between",
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "rgba(26,51,96,0.6)",
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+  },
+  conditionDot: { width: 9, height: 9, borderRadius: 5 },
+  conditionLabel: { fontSize: 14, fontFamily: "Inter_500Medium", color: "#7A94BC" },
   featuresGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  featureChip: { flexDirection: "row-reverse", alignItems: "center", gap: 6, borderRadius: 20, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 7 },
-  featureText: { fontSize: 13, fontFamily: "Inter_400Regular" },
-  errorBox: { flexDirection: "row-reverse", alignItems: "center", gap: 8, borderRadius: 10, borderWidth: 1, padding: 12 },
-  errorText: { fontSize: 14, fontFamily: "Inter_400Regular", flex: 1, textAlign: "right" },
-  estimateButton: { borderRadius: 14, paddingVertical: 16, flexDirection: "row-reverse", alignItems: "center", justifyContent: "center", gap: 10 },
-  estimateButtonText: { fontSize: 17, fontFamily: "Inter_700Bold" },
-  resultCard: { borderRadius: 16, borderWidth: 2, padding: 20, overflow: "hidden" },
-  resultGradient: { position: "absolute", top: 0, left: 0, right: 0, height: 100 },
-  resultTitle: { fontSize: 14, fontFamily: "Inter_600SemiBold", textAlign: "right", marginBottom: 8 },
-  priceMain: { fontSize: 36, fontFamily: "Inter_700Bold", textAlign: "right" },
-  priceRange: { fontSize: 14, fontFamily: "Inter_400Regular", textAlign: "right", marginBottom: 8 },
-  priceRow: { flexDirection: "row-reverse", justifyContent: "space-between", alignItems: "center", marginVertical: 4 },
-  priceSYP: { fontSize: 16, fontFamily: "Inter_600SemiBold" },
-  priceLabel: { fontSize: 13, fontFamily: "Inter_400Regular" },
-  divider: { height: 1, marginVertical: 14 },
-  factorsTitle: { fontSize: 14, fontFamily: "Inter_600SemiBold", textAlign: "right", marginBottom: 10 },
+  featureChip: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: 6,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: "rgba(26,51,96,0.8)",
+    paddingHorizontal: 13,
+    paddingVertical: 8,
+    backgroundColor: "rgba(6,14,30,0.5)",
+  },
+  featureLabel: { fontSize: 13, fontFamily: "Inter_400Regular", color: "#7A94BC" },
+  errorBox: {
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    gap: 8,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "rgba(239,68,68,0.4)",
+    backgroundColor: "rgba(239,68,68,0.1)",
+    padding: 12,
+  },
+  errorText: { fontSize: 13, fontFamily: "Inter_400Regular", color: "#EF4444", flex: 1, textAlign: "right" },
+  estimateBtn: {
+    borderRadius: 16,
+    paddingVertical: 17,
+    flexDirection: "row-reverse",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
+    shadowColor: "#C9A84C",
+    shadowOpacity: 0.4,
+    shadowRadius: 15,
+    shadowOffset: { width: 0, height: 6 },
+  },
+  estimateBtnText: { fontSize: 17, fontFamily: "Inter_700Bold", color: "#060E1E", letterSpacing: -0.2 },
+  resultCard: {
+    backgroundColor: "rgba(13,30,56,0.7)",
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: "rgba(201,168,76,0.35)",
+    padding: 22,
+    overflow: "hidden",
+  },
+  resultGoldLine: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 3,
+    backgroundColor: "#C9A84C",
+    opacity: 0.7,
+  },
+  resultLabel: { fontSize: 12, fontFamily: "Inter_500Medium", color: "#C9A84C", textAlign: "right", letterSpacing: 0.5, marginBottom: 6 },
+  resultPriceMain: { fontSize: 42, fontFamily: "Inter_700Bold", color: "#FFFFFF", textAlign: "right", letterSpacing: -1 },
+  resultRange: { fontSize: 14, fontFamily: "Inter_400Regular", color: "#7A94BC", textAlign: "right", marginBottom: 12 },
+  resultRow: { flexDirection: "row-reverse", justifyContent: "space-between", alignItems: "center", marginBottom: 4 },
+  resultSYP: { fontSize: 18, fontFamily: "Inter_600SemiBold", color: "#C9A84C" },
+  resultSYPLabel: { fontSize: 13, fontFamily: "Inter_400Regular", color: "#7A94BC" },
+  divider: { height: 1, backgroundColor: "rgba(26,51,96,0.8)", marginVertical: 16 },
+  smallLabel: { fontSize: 13, fontFamily: "Inter_500Medium", color: "#7A94BC" },
+  confBar: { height: 6, borderRadius: 3, backgroundColor: "rgba(26,51,96,0.8)", overflow: "hidden" },
+  confFill: { height: "100%", borderRadius: 3 },
+  factorTitle: { fontSize: 13, fontFamily: "Inter_600SemiBold", color: "#FFFFFF", textAlign: "right", marginBottom: 10 },
   factorRow: { flexDirection: "row-reverse", alignItems: "flex-start", marginBottom: 8 },
-  factorLabel: { fontSize: 14, fontFamily: "Inter_500Medium" },
-  factorDesc: { fontSize: 12, fontFamily: "Inter_400Regular", marginTop: 2 },
-  recommendBox: { borderRadius: 10, borderWidth: 1, padding: 12, marginBottom: 10 },
-  recommendText: { fontSize: 14, fontFamily: "Inter_400Regular", lineHeight: 22 },
-  insightBox: { borderRadius: 10, borderWidth: 1, padding: 12 },
-  insightText: { fontSize: 13, fontFamily: "Inter_400Regular", lineHeight: 20 },
+  factorLabel: { fontSize: 13, fontFamily: "Inter_600SemiBold", textAlign: "right" },
+  factorDesc: { fontSize: 12, fontFamily: "Inter_400Regular", color: "#7A94BC", textAlign: "right", marginTop: 2 },
+  recommendBox: {
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "rgba(16,185,129,0.3)",
+    backgroundColor: "rgba(16,185,129,0.08)",
+    padding: 14,
+    marginBottom: 10,
+    alignItems: "flex-end",
+  },
+  recommendText: { fontSize: 13, fontFamily: "Inter_400Regular", color: "#10B981", lineHeight: 22, textAlign: "right" },
+  insightBox: {
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "rgba(26,51,96,0.6)",
+    backgroundColor: "rgba(6,14,30,0.5)",
+    padding: 14,
+  },
+  insightText: { fontSize: 13, fontFamily: "Inter_400Regular", color: "#7A94BC", lineHeight: 22, textAlign: "right" },
 });

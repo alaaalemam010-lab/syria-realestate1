@@ -3,12 +3,35 @@ import { Tabs } from "expo-router";
 import { Feather } from "@expo/vector-icons";
 import React from "react";
 import { Platform, StyleSheet, View, Text } from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
 import { useColors } from "@/hooks/useColors";
 
-function TabIcon({ name, color, label }: { name: string; color: string; label: string }) {
+function TabIcon({ name, color, focused, label }: { name: string; color: string; focused: boolean; label: string }) {
   return (
-    <View style={{ alignItems: "center", justifyContent: "center" }}>
-      <Feather name={name as any} size={22} color={color} />
+    <View style={{ alignItems: "center", justifyContent: "center", gap: 2 }}>
+      {focused && (
+        <View style={{ position: "absolute", top: -12, width: 32, height: 2, borderRadius: 1, backgroundColor: "#C9A84C" }} />
+      )}
+      <View
+        style={[
+          {
+            width: 40,
+            height: 40,
+            borderRadius: 12,
+            alignItems: "center",
+            justifyContent: "center",
+          },
+          focused && {
+            backgroundColor: "rgba(201,168,76,0.15)",
+            shadowColor: "#C9A84C",
+            shadowOpacity: 0.4,
+            shadowRadius: 8,
+            shadowOffset: { width: 0, height: 0 },
+          },
+        ]}
+      >
+        <Feather name={name as any} size={22} color={color} />
+      </View>
     </View>
   );
 }
@@ -22,34 +45,42 @@ export default function TabLayout() {
     <Tabs
       screenOptions={{
         tabBarActiveTintColor: colors.gold,
-        tabBarInactiveTintColor: colors.mutedForeground,
+        tabBarInactiveTintColor: "rgba(122,148,188,0.7)",
         headerShown: false,
         tabBarStyle: {
           position: "absolute",
-          backgroundColor: isIOS ? "transparent" : colors.navyDark,
-          borderTopWidth: 1,
-          borderTopColor: colors.border,
+          backgroundColor: "transparent",
+          borderTopWidth: 0,
           elevation: 0,
-          height: isWeb ? 84 : 70,
-          paddingBottom: isWeb ? 34 : 10,
-          paddingTop: 8,
+          height: isWeb ? 90 : 75,
+          paddingBottom: isWeb ? 34 : 12,
+          paddingTop: 4,
         },
-        tabBarBackground: () =>
-          isIOS ? (
-            <BlurView
-              intensity={80}
-              tint="dark"
+        tabBarBackground: () => (
+          <View style={StyleSheet.absoluteFill}>
+            {isIOS ? (
+              <BlurView intensity={90} tint="dark" style={StyleSheet.absoluteFill} />
+            ) : null}
+            <LinearGradient
+              colors={["rgba(4,9,15,0.0)", "rgba(4,9,15,0.97)"]}
               style={StyleSheet.absoluteFill}
             />
-          ) : (
             <View
-              style={[StyleSheet.absoluteFill, { backgroundColor: colors.navyDark }]}
+              style={{
+                position: "absolute",
+                top: 0,
+                left: 24,
+                right: 24,
+                height: 1,
+                backgroundColor: "rgba(201,168,76,0.18)",
+              }}
             />
-          ),
+          </View>
+        ),
         tabBarLabelStyle: {
           fontSize: 11,
-          fontFamily: "Inter_500Medium",
-          marginTop: 2,
+          fontFamily: "Inter_600SemiBold",
+          letterSpacing: 0.2,
         },
       }}
     >
@@ -57,23 +88,31 @@ export default function TabLayout() {
         name="index"
         options={{
           title: "المساعد",
-          tabBarIcon: ({ color }) => <TabIcon name="message-circle" color={color} label="المساعد" />,
+          tabBarIcon: ({ color, focused }) => (
+            <TabIcon name="message-circle" color={color} focused={focused} label="المساعد" />
+          ),
         }}
       />
       <Tabs.Screen
         name="estimate"
         options={{
           title: "التخمين",
-          tabBarIcon: ({ color }) => <TabIcon name="trending-up" color={color} label="التخمين" />,
+          tabBarIcon: ({ color, focused }) => (
+            <TabIcon name="trending-up" color={color} focused={focused} label="التخمين" />
+          ),
         }}
       />
       <Tabs.Screen
         name="contracts"
         options={{
           title: "العقود",
-          tabBarIcon: ({ color }) => <TabIcon name="file-text" color={color} label="العقود" />,
+          tabBarIcon: ({ color, focused }) => (
+            <TabIcon name="file-text" color={color} focused={focused} label="العقود" />
+          ),
         }}
       />
     </Tabs>
   );
 }
+
+const styles = StyleSheet.create({});

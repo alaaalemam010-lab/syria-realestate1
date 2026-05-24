@@ -1,30 +1,24 @@
 import { Router } from "express";
-import OpenAI from "openai";
+import Groq from "groq-sdk";
 
 const router = Router();
 
-function getOpenAIClient(): OpenAI | null {
-  const baseURL = process.env["AI_INTEGRATIONS_OPENAI_BASE_URL"];
-  const integrationKey = process.env["AI_INTEGRATIONS_OPENAI_API_KEY"];
-  const directKey = process.env["OPENAI_API_KEY"];
-
-  if (baseURL && integrationKey) {
-    return new OpenAI({ baseURL, apiKey: integrationKey });
-  }
-  if (directKey) {
-    return new OpenAI({ apiKey: directKey });
-  }
-  return null;
+function getGroqClient(): Groq | null {
+  const apiKey = process.env["GROQ_API_KEY"];
+  if (!apiKey) return null;
+  return new Groq({ apiKey });
 }
 
 const AI_UNAVAILABLE_MSG =
-  "خدمة الذكاء الاصطناعي غير مفعّلة بعد. يرجى التحقق من رقم الهاتف في إعدادات Replit لتفعيل الخدمة.";
+  "خدمة الذكاء الاصطناعي غير مفعّلة. يرجى إضافة GROQ_API_KEY في إعدادات Replit.";
+
+const MODEL = "llama-3.3-70b-versatile";
 
 // POST /api/ai/chat — streaming chat with optional image
 router.post("/chat", async (req, res) => {
-  const openai = getOpenAIClient();
+  const groq = getGroqClient();
 
-  if (!openai) {
+  if (!groq) {
     res.setHeader("Content-Type", "text/event-stream");
     res.setHeader("Cache-Control", "no-cache");
     res.setHeader("Connection", "keep-alive");
@@ -56,10 +50,9 @@ router.post("/chat", async (req, res) => {
 - إجراءات التسجيل العقاري والتوثيق لدى الجهات المختصة
 
 قدم إجابات دقيقة ومفيدة باللغة العربية. كن مهنياً وودوداً.
-إذا أرسل المستخدم صورة عقار، قيّمها وقدم رأيك المهني.
 استخدم سعر الصرف الواقعي (حوالي 13000-15000 ليرة/دولار) عند الحديث عن الأسعار.`;
 
-    const messages: OpenAI.Chat.Completions.ChatCompletionMessageParam[] = [
+    const messages: Groq.Chat.ChatCompletionMessageParam[] = [
       { role: "system", content: systemPrompt },
       ...history.slice(-10).map((m) => ({
         role: m.role as "user" | "assistant",
@@ -67,6 +60,7 @@ router.post("/chat", async (req, res) => {
       })),
     ];
 
+    // Groq's vision models for image support
     if (imageBase64) {
       messages.push({
         role: "user",
@@ -82,10 +76,11 @@ router.post("/chat", async (req, res) => {
       messages.push({ role: "user", content: message });
     }
 
-    const stream = await openai.chat.completions.create({
-      model: "gpt-4o",
+    const stream = await groq.chat.completions.create({
+      model: imageBase64 ? "llama-4-scout-17b-16e-instruct" : MODEL,
       messages,
       stream: true,
+      max_tokens: 8192,
     });
 
     for await (const chunk of stream) {
@@ -97,12 +92,12 @@ router.post("/chat", async (req, res) => {
 
     res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
     res.end();
-  } catch (error) {
-    req.log.error({ error }, "AI chat error");
+  } catch (error: any) {
+    req.log.error({ error, message: error?.message }, "AI chat error");
     if (!res.headersSent) {
       res.status(500).json({ error: "حدث خطأ في معالجة طلبك" });
     } else {
-      res.write(`data: ${JSON.stringify({ error: "حدث خطأ في الاتصال بالذكاء الاصطناعي." })}\n\n`);
+      res.write(`data: ${JSON.stringify({ error: "حدث خطأ في الاتصال بالذكاء الاصطناعي: " + (error?.message || "") })}\n\n`);
       res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
       res.end();
     }
@@ -111,8 +106,8 @@ router.post("/chat", async (req, res) => {
 
 // POST /api/ai/estimate — property price estimation
 router.post("/estimate", async (req, res) => {
-  const openai = getOpenAIClient();
-  if (!openai) {
+  const groq = getGroqClient();
+  if (!groq) {
     return res.status(503).json({ error: AI_UNAVAILABLE_MSG });
   }
 
@@ -158,10 +153,10 @@ ${featuresList ? `المميزات: ${featuresList}` : ""}
 {
   "priceUSD": { "min": number, "max": number, "average": number },
   "priceSYP": { "min": number, "max": number, "average": number },
-  "confidence": number (60-95),
+  "confidence": number,
   "pricePerSqm": { "usd": number, "syp": number },
   "factors": [
-    { "label": "string", "impact": "positive"|"negative"|"neutral", "description": "string" }
+    { "label": "string", "impact": "positive", "description": "string" }
   ],
   "recommendation": "string",
   "marketInsight": "string"
@@ -169,12 +164,13 @@ ${featuresList ? `المميزات: ${featuresList}` : ""}
 
 ملاحظات: أسعار السوق السوري 2024-2025. سعر الصرف: ~13500 ل.س/دولار.`;
 
-    const response = await openai.chat.completions.create({
-      model: "gpt-4o",
+    const response = await groq.chat.completions.create({
+      model: MODEL,
       messages: [
-        { role: "system", content: "أنت خبير تقييم عقاري في السوق السوري. أجب بـ JSON صالح فقط." },
+        { role: "system", content: "أنت خبير تقييم عقاري في السوق السوري. أجب بـ JSON صالح فقط بدون أي نص إضافي." },
         { role: "user", content: prompt },
       ],
+      max_tokens: 2048,
     });
 
     const content = response.choices[0]?.message?.content ?? "{}";
@@ -184,15 +180,15 @@ ${featuresList ? `المميزات: ${featuresList}` : ""}
     const estimate = JSON.parse(jsonMatch[0]);
     res.json({ success: true, estimate });
   } catch (error: any) {
-    req.log.error({ error, message: error?.message, status: error?.status, code: error?.code }, "AI estimate error");
-    res.status(500).json({ error: "حدث خطأ في عملية التخمين.", detail: error?.message });
+    req.log.error({ error, message: error?.message }, "AI estimate error");
+    res.status(500).json({ error: "حدث خطأ في عملية التخمين. يرجى المحاولة مرة أخرى.", detail: error?.message });
   }
 });
 
 // POST /api/ai/contract — legal contract generation
 router.post("/contract", async (req, res) => {
-  const openai = getOpenAIClient();
-  if (!openai) {
+  const groq = getGroqClient();
+  if (!groq) {
     return res.status(503).json({ error: AI_UNAVAILABLE_MSG });
   }
 
@@ -226,19 +222,20 @@ ${additionalClauses ? `شروط إضافية: ${additionalClauses}` : ""}
 
 يجب أن يتضمن: بسملة وديباجة، تعريف الأطراف، موضوع العقد، الثمن وشروطه، إقرارات وضمانات، التزامات الطرفين، بنود الإنهاء والنزاعات، الاختصاص القضائي السوري، خانة التوقيع.`;
 
-    const response = await openai.chat.completions.create({
-      model: "gpt-4o",
+    const response = await groq.chat.completions.create({
+      model: MODEL,
       messages: [
         { role: "system", content: "أنت محامٍ سوري متخصص في القانون العقاري. تصيغ عقوداً قانونية رسمية وكاملة." },
         { role: "user", content: prompt },
       ],
+      max_tokens: 8192,
     });
 
     const contract = response.choices[0]?.message?.content ?? "";
     res.json({ success: true, contract });
-  } catch (error) {
-    req.log.error({ error }, "AI contract error");
-    res.status(500).json({ error: "حدث خطأ في صياغة العقد. يرجى المحاولة مرة أخرى." });
+  } catch (error: any) {
+    req.log.error({ error, message: error?.message }, "AI contract error");
+    res.status(500).json({ error: "حدث خطأ في صياغة العقد. يرجى المحاولة مرة أخرى.", detail: error?.message });
   }
 });
 
